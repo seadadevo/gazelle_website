@@ -1,4 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🦌 غازيل - لوحة التحكم
+
+نظام إدارة متكامل لمتجر الأزياء الفاخر غازيل
+
+## ✨ المميزات
+
+### 🔐 نظام المصادقة
+
+- تسجيل الدخول للمسؤولين والمستخدمين
+- تسجيل حساب جديد للمستخدمين
+- JWT Authentication مع HTTP-only cookies
+- حماية المسارات حسب الصلاحيات
+
+### 👔 لوحة التحكم للمسؤول
+
+- **الصفحة الرئيسية**: إحصائيات شاملة مع رسوم بيانية
+- **إدارة المنتجات**: عرض/إضافة/تعديل/حذف
+- **إدارة الطلبات**: متابعة حالة الطلبات والدفع
+- **إدارة التصنيفات**: CRUD كامل للتصنيفات
+- **صفحات إضافية**: Collections, Users, Inventory, Settings
+
+### 🎨 المظهر
+
+- **Dark Mode Luxury**: مظهر داكن فاخر باللون الأحمر العنابي
+- **Light Mode**: مظهر فاتح أنيق
+- واجهة عربية كاملة (RTL)
+- تصميم متجاوب
+
+## 🛠️ التقنيات
+
+- Next.js 16 (App Router)
+- TypeScript
+- shadcn/ui
+- Tailwind CSS
+- Zustand
+- React Query
+- React Hook Form + Zod
+
+## 🚀 التشغيل
+
+```bash
+npm install
+npm run dev
+```
+
+التطبيق على: `http://localhost:3000`
+
+## 🔐 تسجيل الدخول
+
+Admin: `admin@gazelle.com` / `Admin@123456`
+
+---
+
+This is a [Next.js](https://nextjs.org) project.
 
 ## Getting Started
 
