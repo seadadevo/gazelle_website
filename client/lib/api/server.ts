@@ -59,19 +59,31 @@ async function serverFetch<T>(
 export interface Product {
   _id: string
   title: string
+  slug?: string
   description: string
+  shortDescription?: string
   price: number
   discountPrice?: number
-  category?: { _id: string; name: string }
-  collection?: { _id: string; name: string }
-  images: { url: string; alt?: string }[]
-  sizes?: { size: string; stock: number }[]
-  colors?: { color: string; colorCode: string; stock: number }[]
+  discountPercentage?: number
+  category?: { _id: string; name: string; slug?: string }
+  collection?: { _id: string; name: string; slug?: string }
+  images: { url: string; alt?: string; isPrimary?: boolean }[]
+  sizes?: string[]
+  colors?: string[]
   quantity: number
   stockQuantity?: number
+  lowStockThreshold?: number
+  material?: string
+  careInstructions?: string
+  averageRating?: number
+  reviewCount?: number
+  isOnSale?: boolean
+  isLowStock?: boolean
+  isOutOfStock?: boolean
+  isNew?: boolean
+  isFeatured?: boolean
   sku?: string
   isActive: boolean
-  isFeatured: boolean
   createdAt: string
 }
 
@@ -80,9 +92,11 @@ export interface Category {
   name: string
   slug: string
   description?: string
+  image?: string
   parent?: { _id: string; name: string } | null
   isActive: boolean
   productsCount?: number
+  productCount?: number
 }
 
 export interface Collection {
@@ -156,6 +170,20 @@ export async function getProduct(id: string) {
   })
 }
 
+export async function getProductBySlug(slug: string) {
+  return serverFetch<PaginatedResponse<{ products: Product[] }>>(`/products?slug=${slug}`, {
+    tags: ['products', `product-slug-${slug}`],
+    revalidate: 30,
+  })
+}
+
+export async function getRelatedProducts(categoryId: string, excludeId: string, limit = 4) {
+  return serverFetch<PaginatedResponse<{ products: Product[] }>>(
+    `/products?category=${categoryId}&limit=${limit}`,
+    { tags: ['products', `related-${categoryId}`], revalidate: 60 }
+  )
+}
+
 // ============ Categories API ============
 export async function getCategories() {
   return serverFetch<{ data: { categories: Category[] } }>('/categories', {
@@ -164,12 +192,62 @@ export async function getCategories() {
   })
 }
 
+export async function getCategoryBySlug(slug: string) {
+  return serverFetch<{ data: { categories: Category[] } }>(`/categories?slug=${slug}`, {
+    tags: ['categories', `category-${slug}`],
+    revalidate: 60,
+  })
+}
+
+export async function getProductsByCategory(categoryId: string, params?: {
+  page?: number
+  limit?: number
+  sort?: string
+}) {
+  const searchParams = new URLSearchParams()
+  searchParams.set('category', categoryId)
+  if (params?.page) searchParams.set('page', String(params.page))
+  if (params?.limit) searchParams.set('limit', String(params.limit))
+  if (params?.sort) searchParams.set('sort', params.sort)
+
+  const query = searchParams.toString()
+  return serverFetch<PaginatedResponse<{ products: Product[] }>>(
+    `/products?${query}`,
+    { tags: ['products', `category-products-${categoryId}`], revalidate: 30 }
+  )
+}
+
 // ============ Collections API ============
 export async function getCollections() {
   return serverFetch<{ data: { collections: Collection[] } }>('/collections', {
     tags: ['collections'],
     revalidate: 120,
   })
+}
+
+export async function getCollectionBySlug(slug: string) {
+  return serverFetch<{ data: { collection: Collection } }>(`/collections/slug/${slug}`, {
+    tags: ['collections', `collection-${slug}`],
+    revalidate: 60,
+  })
+}
+
+export async function getProductsByCollection(collectionId: string, params?: {
+  page?: number
+  limit?: number
+  sort?: string
+}) {
+  const searchParams = new URLSearchParams()
+  searchParams.set('collection', collectionId)
+  if (params?.page) searchParams.set('page', String(params.page))
+  if (params?.limit) searchParams.set('limit', String(params.limit))
+  if (params?.sort) searchParams.set('sort', params.sort)
+
+  const query = searchParams.toString()
+  return serverFetch<PaginatedResponse<{ products: Product[] }>>(
+    `/products?${query}`,
+    { tags: ['products', `collection-products-${collectionId}`], revalidate: 30 }
+  )
 }
 
 // ============ Orders API ============
