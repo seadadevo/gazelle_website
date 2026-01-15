@@ -1,31 +1,54 @@
+'use client'
+
 import { Suspense } from 'react'
-import { getProducts } from '@/lib/api/server'
+import { useSearchParams } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { productsApi } from '@/lib/api/dashboard'
 import { DataCard, TableSkeleton } from '@/components/admin/shared'
 import {
-  ProductsTable,
+  ProductsTableExpanded,
   ProductsFilters,
   ProductsHeader,
-} from '@/components/admin/products/products-table'
+} from '@/components/admin/products'
 
-interface PageProps {
-  searchParams: Promise<{ page?: string; search?: string }>
-}
+export default function ProductsPage() {
+  const searchParams = useSearchParams()
+  const page = Number(searchParams.get('page')) || 1
+  const search = searchParams.get('search') || ''
 
-export default async function ProductsPage({ searchParams }: PageProps) {
-  const params = await searchParams
-  const page = Number(params.page) || 1
-  const search = params.search || ''
-
-  // Server-side data fetching
-  let productsData
-  try {
-    productsData = await getProducts({ page, limit: 10, search: search || undefined })
-  } catch (error) {
-    productsData = { data: { products: [] }, results: 0, pagination: null }
-  }
+  // Client-side data fetching with React Query
+  const { data: productsData, isLoading, isError } = useQuery({
+    queryKey: ['products', { page, search }],
+    queryFn: () => productsApi.getAll({ page, limit: 10, search: search || undefined }),
+    staleTime: 0, // Always refetch when query key changes
+  })
 
   const products = productsData?.data?.products || []
   const pagination = productsData?.pagination
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <ProductsHeader total={0} />
+        <DataCard title="قائمة المنتجات" description="جارٍ التحميل...">
+          <TableSkeleton rows={5} />
+        </DataCard>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="space-y-6">
+        <ProductsHeader total={0} />
+        <DataCard title="قائمة المنتجات" description="حدث خطأ في تحميل البيانات">
+          <div className="text-center py-8 text-muted-foreground">
+            فشل في تحميل المنتجات. يرجى المحاولة مرة أخرى.
+          </div>
+        </DataCard>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -39,7 +62,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
           <ProductsFilters searchValue={search} />
 
           <Suspense fallback={<TableSkeleton rows={5} />}>
-            <ProductsTable
+            <ProductsTableExpanded
               products={products}
               pagination={pagination ? {
                 currentPage: pagination.currentPage,

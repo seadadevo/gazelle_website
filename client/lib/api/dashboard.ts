@@ -95,12 +95,35 @@ export const dashboardApi = {
   },
 }
 
+// ============ Variant Type ============
+export interface ProductVariant {
+  _id: string
+  size: string
+  color: string
+  colorCode?: string
+  sku: string
+  stock: number
+  price: number | null // Optional price override for this variant
+  isActive: boolean
+}
+
+// ============ Product Image Type ============
+export interface ProductImage {
+  url: string
+  alt: string
+  isPrimary: boolean
+  color?: string | null
+}
+
 export interface Product {
   _id: string
   title: string
+  slug: string
   description: string
+  shortDescription?: string
   price: number
   discountPrice?: number
+  discountPercentage?: number
   category: {
     _id: string
     name: string
@@ -109,13 +132,31 @@ export interface Product {
     _id: string
     name: string
   }
-  images: string[]
-  sizes: string[]
-  colors: string[]
+  images: ProductImage[]
+  // New variants array structure
+  variants: ProductVariant[]
+  // Computed/denormalized fields
   stockQuantity: number
+  availableSizes: string[]
+  availableColors: string[]
+  // Legacy fields (for backwards compatibility)
+  sizes?: string[]
+  colors?: string[]
   sku?: string
+  // Status flags
   isActive: boolean
   isFeatured: boolean
+  isNewArrival: boolean
+  isBestSeller: boolean
+  // Metadata
+  lowStockThreshold: number
+  material?: string
+  careInstructions?: string
+  tags: string[]
+  views: number
+  soldCount: number
+  averageRating: number
+  reviewCount: number
   createdAt: string
   updatedAt: string
 }
@@ -184,6 +225,16 @@ export const productsApi = {
   bulkUpdateCategory: async (productIds: string[], categoryId: string): Promise<{ modifiedCount: number }> => {
     const { data } = await apiClient.patch('/products/bulk-category', { productIds, categoryId })
     return data.data
+  },
+
+  toggleActive: async (id: string): Promise<Product> => {
+    const { data } = await apiClient.patch(`/products/${id}/toggle-active`)
+    return data.data.product
+  },
+
+  toggleFeatured: async (id: string): Promise<Product> => {
+    const { data } = await apiClient.patch(`/products/${id}/toggle-featured`)
+    return data.data.product
   },
 
   getInventory: async (filters?: ProductFilters) => {
