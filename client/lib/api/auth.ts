@@ -6,10 +6,6 @@ export interface LoginCredentials {
   password: string
 }
 
-export interface LoginCredentials2 {
-  email: string
-  password: string
-}
 
 export interface RegisterData {
   name: string

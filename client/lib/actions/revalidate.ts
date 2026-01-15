@@ -4,12 +4,17 @@ import { revalidateTag, revalidatePath } from 'next/cache'
 
 // Revalidation actions for cache management
 export async function revalidateProducts() {
+  // Revalidate the tag for fetch cache
   revalidateTag('products')
+  // Also revalidate the path to ensure Server Components refresh
+  revalidatePath('/admin/products', 'page')
 }
 
 export async function revalidateProduct(id: string) {
   revalidateTag(`product-${id}`)
   revalidateTag('products')
+  revalidatePath('/admin/products', 'page')
+  revalidatePath(`/admin/products/${id}`, 'page')
 }
 
 export async function revalidateCategories() {

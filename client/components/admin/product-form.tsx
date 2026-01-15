@@ -204,14 +204,51 @@ export function ProductForm({
         ? data.discountPrice 
         : undefined;
       
+      // Generate variants from sizes and colors
+      // Backend requires at least one variant
+      const generateVariants = () => {
+        const variants: Array<{
+          size: string;
+          color: string;
+          colorCode: string;
+          sku: string;
+          stock: number;
+          price: number;
+          isActive: boolean;
+        }> = [];
+        
+        const sizes = data.sizes?.length ? data.sizes : ['One Size'];
+        const colors = data.colors?.length ? data.colors : [{ name: 'Default', hex: '#000000' }];
+        const stockPerVariant = Math.floor((data.stockQuantity || 0) / (sizes.length * colors.length)) || 1;
+        const titleSlug = data.title.replace(/\s+/g, '-').toUpperCase().slice(0, 10);
+        
+        sizes.forEach(size => {
+          colors.forEach(color => {
+            const colorName = typeof color === 'string' ? color : color.name;
+            const colorCode = typeof color === 'string' ? '#000000' : color.hex;
+            const sku = `${titleSlug}-${colorName.slice(0, 3).toUpperCase()}-${size}-${Date.now().toString(36).toUpperCase()}`;
+            
+            variants.push({
+              size,
+              color: colorName,
+              colorCode,
+              sku,
+              stock: stockPerVariant,
+              price: data.price,
+              isActive: true
+            });
+          });
+        });
+        
+        return variants;
+      };
+      
       const productData: Record<string, any> = {
         title: data.title,
         description: data.description,
         price: data.price,
-        stockQuantity: data.stockQuantity,
         category: data.category,
-        sizes: data.sizes,
-        colors: data.colors || [],
+        variants: generateVariants(),
         isActive: data.isActive,
         isFeatured: data.isFeatured,
         // Images will be handled separately when we add image upload support
@@ -223,6 +260,8 @@ export function ProductForm({
       if (data.sku) productData.sku = data.sku;
       if (data.collectionId) productData.collection = data.collectionId;
 
+      console.log('Sending product data:', JSON.stringify(productData, null, 2));
+
       if (isEditing && initialData?._id) {
         return productsApi.update(initialData._id, productData);
       }
@@ -232,8 +271,11 @@ export function ProductForm({
       queryClient.invalidateQueries({ queryKey: ["products"] });
       router.push("/admin/products");
     },
-    onError: (error: any) => {
-      console.error('Error creating product:', error.response?.data || error.message);
+    onError: (error: unknown) => {
+      // Better error logging
+      const err = error as { response?: { data?: { message?: string } }; message?: string }
+      const errorMessage = err.response?.data?.message || err.message || 'Unknown error'
+      console.error('Error creating product:', errorMessage, error);
     },
   });
 
