@@ -19,6 +19,8 @@ export async function revalidateProduct(id: string) {
 
 export async function revalidateCategories() {
   revalidateTag('categories')
+  // Also revalidate the path to ensure Server Components refresh
+  revalidatePath('/admin/categories', 'page')
 }
 
 export async function revalidateCollections() {
