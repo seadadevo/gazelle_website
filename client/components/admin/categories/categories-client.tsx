@@ -18,41 +18,26 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogClose,
 } from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   PageHeader,
   DataCard,
   StatsGrid,
   StatCard,
-  DataTable,
-  DeleteConfirm,
-  ActionButton,
-  ActiveBadge,
-  type Column,
 } from '@/components/admin/shared'
+import { CategoryTreeTable } from './category-tree-table'
+import { ParentCategorySelect } from './parent-category-select'
 import { revalidateCategories } from '@/lib/actions/revalidate'
 import {
   FolderTree,
   Plus,
-  Edit,
   Loader2,
-  ChevronDown,
-  ChevronUp,
   PackagePlus,
   Search,
   Check,
   Package,
   Eye,
-  Layers,
 } from 'lucide-react'
 
 // ============ Types ============
@@ -98,6 +83,8 @@ interface CategoryFormDialogProps {
   parentCategories: Category[]
   onSubmit: (data: CategoryFormData) => void
   isLoading: boolean
+  preselectedParentId?: string
+  preselectedParentName?: string
 }
 
 export function CategoryFormDialog({
@@ -107,11 +94,13 @@ export function CategoryFormDialog({
   parentCategories,
   onSubmit,
   isLoading,
+  preselectedParentId,
+  preselectedParentName,
 }: CategoryFormDialogProps) {
   const [formData, setFormData] = useState<CategoryFormData>({
     name: editingCategory?.name || '',
     description: editingCategory?.description || '',
-    parent: (editingCategory?.parent as any)?._id || '',
+    parent: (editingCategory?.parent as any)?._id || preselectedParentId || '',
     isActive: editingCategory?.isActive ?? true,
   })
 
@@ -124,21 +113,28 @@ export function CategoryFormDialog({
         isActive: editingCategory.isActive,
       })
     } else {
-      setFormData({ name: '', description: '', parent: '', isActive: true })
+      setFormData({ name: '', description: '', parent: preselectedParentId || '', isActive: true })
     }
-  }, [editingCategory])
+  }, [editingCategory, preselectedParentId])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSubmit(formData)
   }
 
+  // Determine dialog title based on context
+  const dialogTitle = editingCategory 
+    ? 'تعديل التصنيف' 
+    : preselectedParentName 
+      ? `إضافة تصنيف فرعي في "${preselectedParentName}"`
+      : 'إضافة تصنيف جديد'
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent>
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>{editingCategory ? 'تعديل التصنيف' : 'إضافة تصنيف جديد'}</DialogTitle>
+            <DialogTitle>{dialogTitle}</DialogTitle>
             <DialogDescription>
               {editingCategory ? 'قم بتعديل بيانات التصنيف' : 'أضف تصنيفًا جديدًا أو تصنيفًا فرعيًا'}
             </DialogDescription>
@@ -165,21 +161,14 @@ export function CategoryFormDialog({
             </div>
             <div className="space-y-2">
               <Label>التصنيف الأب (اختياري)</Label>
-              <Select value={formData.parent || 'none'} onValueChange={(value) => setFormData({ ...formData, parent: value === 'none' ? '' : value })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="بدون - تصنيف رئيسي" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">بدون - تصنيف رئيسي</SelectItem>
-                  {parentCategories
-                    .filter((c) => c._id !== editingCategory?._id)
-                    .map((category) => (
-                      <SelectItem key={category._id} value={category._id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              <ParentCategorySelect
+                categories={parentCategories}
+                value={formData.parent || null}
+                onChange={(id) => setFormData({ ...formData, parent: id || '' })}
+                excludeCategoryId={editingCategory?._id}
+                placeholder="اختر التصنيف الأب"
+                emptyLabel="بدون - تصنيف رئيسي"
+              />
               <p className="text-xs text-muted-foreground">اختر تصنيفًا أبًا لإنشاء تصنيف فرعي</p>
             </div>
             <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
@@ -361,17 +350,16 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [isProductsDialogOpen, setIsProductsDialogOpen] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null)
-  const [expandedCategories, setExpandedCategories] = useState<string[]>([])
+  const [preselectedParent, setPreselectedParent] = useState<Category | null>(null)
 
   // Use query for client-side updates
-  const { data } = useQuery({
+  const { data, isLoading: isCategoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: categoriesApi.getAll,
     initialData: { data: { categories: initialCategories } },
   })
 
   const allCategories: Category[] = data?.data?.categories || initialCategories
-  const parentCategories = allCategories.filter((c) => !c.parent)
 
   // Stats
   const totalCategories = allCategories.length
@@ -386,6 +374,7 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
       queryClient.invalidateQueries({ queryKey: ['categories'] })
       setIsOpen(false)
       setEditingCategory(null)
+      setPreselectedParent(null)
     },
   })
 
@@ -429,116 +418,26 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
 
   const handleEdit = (category: Category) => {
     setEditingCategory(category)
+    setPreselectedParent(null)
     setIsOpen(true)
   }
 
-  const toggleExpand = (categoryId: string) => {
-    setExpandedCategories((prev) =>
-      prev.includes(categoryId) ? prev.filter((id) => id !== categoryId) : [...prev, categoryId]
-    )
+  const handleAddSubcategory = (parentCategory: Category) => {
+    setEditingCategory(null)
+    setPreselectedParent(parentCategory)
+    setIsOpen(true)
   }
 
-  const getSubcategories = (parentId: string) => {
-    return allCategories.filter((c) => (c.parent as any)?._id === parentId)
-  }
-
-  // Build flat list with subcategories for table
-  const tableData: (Category & { isSubcategory?: boolean; parentId?: string })[] = []
-  parentCategories.forEach((cat) => {
-    tableData.push(cat)
-    if (expandedCategories.includes(cat._id)) {
-      getSubcategories(cat._id).forEach((sub) => {
-        tableData.push({ ...sub, isSubcategory: true, parentId: cat._id })
-      })
+  const handleDelete = async (category: Category) => {
+    if (confirm(`هل أنت متأكد من حذف التصنيف "${category.name}"؟`)) {
+      await deleteMutation.mutateAsync(category._id)
     }
-  })
+  }
 
-  const columns: Column<Category & { isSubcategory?: boolean }>[] = [
-    {
-      key: 'expand',
-      header: '',
-      className: 'w-10',
-      render: (cat) => {
-        if (cat.isSubcategory) return null
-        const subcats = getSubcategories(cat._id)
-        if (subcats.length === 0) return null
-        const isExpanded = expandedCategories.includes(cat._id)
-        return (
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toggleExpand(cat._id)}>
-            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </Button>
-        )
-      },
-    },
-    {
-      key: 'name',
-      header: 'التصنيف',
-      render: (cat) => (
-        <div className={`flex items-center gap-3 ${cat.isSubcategory ? 'pr-6' : ''}`}>
-          <div
-            className={`${cat.isSubcategory ? 'h-8 w-8' : 'h-10 w-10'} ${
-              cat.isSubcategory ? 'bg-secondary/50' : 'bg-primary/10'
-            } rounded-lg flex items-center justify-center`}
-          >
-            {cat.isSubcategory ? (
-              <Layers className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              <FolderTree className="h-5 w-5 text-primary" />
-            )}
-          </div>
-          <div>
-            <p className={`font-medium ${cat.isSubcategory ? 'text-sm' : ''}`}>{cat.name}</p>
-            {cat.description && <p className="text-xs text-muted-foreground line-clamp-1">{cat.description}</p>}
-            {!cat.isSubcategory && getSubcategories(cat._id).length > 0 && (
-              <p className="text-xs text-primary">{getSubcategories(cat._id).length} تصنيف فرعي</p>
-            )}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'products',
-      header: 'المنتجات',
-      render: (cat) => (
-        <span className="flex items-center gap-1">
-          <Package className={`${cat.isSubcategory ? 'h-3 w-3' : 'h-4 w-4'} text-muted-foreground`} />
-          {cat.productsCount || 0}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'الحالة',
-      render: (cat) => <ActiveBadge isActive={cat.isActive} />,
-    },
-    {
-      key: 'actions',
-      header: 'الإجراءات',
-      className: 'text-left',
-      render: (cat) => (
-        <div className="flex items-center gap-1">
-          <ActionButton
-            icon={<PackagePlus className={`${cat.isSubcategory ? 'h-3 w-3' : 'h-4 w-4'} text-primary`} />}
-            onClick={() => {
-              setSelectedCategory(cat)
-              setIsProductsDialogOpen(true)
-            }}
-            title="إضافة منتجات"
-          />
-          <ActionButton
-            icon={<Edit className={`${cat.isSubcategory ? 'h-3 w-3' : 'h-4 w-4'}`} />}
-            onClick={() => handleEdit(cat)}
-            title="تعديل"
-          />
-          <DeleteConfirm
-            itemName={cat.name}
-            onConfirm={() => deleteMutation.mutateAsync(cat._id)}
-            loading={deleteMutation.isPending}
-          />
-        </div>
-      ),
-    },
-  ]
+  const handleAddProducts = (category: Category) => {
+    setSelectedCategory(category)
+    setIsProductsDialogOpen(true)
+  }
 
   return (
     <div className="space-y-6">
@@ -548,24 +447,19 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
         products={totalProducts}
         onAddClick={() => {
           setEditingCategory(null)
+          setPreselectedParent(null)
           setIsOpen(true)
         }}
       />
 
-      <DataCard title="قائمة التصنيفات" description="التصنيفات الرئيسية والفرعية">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          keyField="_id"
-          emptyIcon={<FolderTree className="h-12 w-12 text-muted-foreground" />}
-          emptyTitle="لا توجد تصنيفات"
-          emptyDescription="ابدأ بإضافة تصنيفك الأول"
-          emptyAction={
-            <Button onClick={() => setIsOpen(true)}>
-              <Plus className="h-4 w-4 ml-2" />
-              إضافة تصنيف
-            </Button>
-          }
+      <DataCard title="قائمة التصنيفات" description="التصنيفات الرئيسية والفرعية مع التسلسل الهرمي">
+        <CategoryTreeTable
+          categories={allCategories}
+          isLoading={isCategoriesLoading}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onAddSubcategory={handleAddSubcategory}
+          onAddProducts={handleAddProducts}
         />
       </DataCard>
 
@@ -573,12 +467,17 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
         isOpen={isOpen}
         onOpenChange={(open) => {
           setIsOpen(open)
-          if (!open) setEditingCategory(null)
+          if (!open) {
+            setEditingCategory(null)
+            setPreselectedParent(null)
+          }
         }}
         editingCategory={editingCategory}
-        parentCategories={parentCategories}
+        parentCategories={allCategories}
         onSubmit={handleSubmit}
         isLoading={createMutation.isPending || updateMutation.isPending}
+        preselectedParentId={preselectedParent?._id}
+        preselectedParentName={preselectedParent?.name}
       />
 
       {selectedCategory && (

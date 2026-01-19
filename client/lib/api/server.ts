@@ -93,10 +93,15 @@ export interface Category {
   slug: string
   description?: string
   image?: string
-  parent?: { _id: string; name: string } | null
+  parent?: { _id: string; name: string; slug?: string } | string | null
+  ancestors?: Array<{ _id: string; name: string; slug: string }>
+  depth?: number
   isActive: boolean
   productsCount?: number
   productCount?: number
+  sortOrder?: number
+  createdAt?: string
+  updatedAt?: string
 }
 
 export interface Collection {

@@ -1,12 +1,18 @@
-import { getCategories } from '@/lib/api/server'
-import { CategoriesClient } from '@/components/admin/categories/categories-client'
+import { Metadata } from 'next'
+import { CategoryTreeTable } from '@/components/admin/categories/CategoryTreeTable'
 
-export const dynamic = 'force-dynamic'
+export const metadata: Metadata = {
+  title: 'إدارة التصنيفات | لوحة التحكم',
+  description: 'عرض وإدارة شجرة التصنيفات',
+}
 
-export default async function CategoriesPage() {
-  // Server-side data fetching
-  const categoriesData = await getCategories()
-  const categories = categoriesData?.data?.categories || []
-
-  return <CategoriesClient initialCategories={categories} />
+export default function CategoriesPage() {
+  return (
+    <div className="flex-1 space-y-4 p-8 pt-6">
+      {/* الكومبوننت ده (CategoryTreeTable) 
+        يحتوي بالفعل على العنوان (Page Header) وزر الإضافة والجدول 
+      */}
+      <CategoryTreeTable />
+    </div>
+  )
 }
